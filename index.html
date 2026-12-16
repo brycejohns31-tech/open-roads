@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111815">
+  <link rel="icon" href="data:,">
+  <title>Open Roads — Free Drive</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #f3f5ef;
+      --muted: #9da69d;
+      --line: rgba(235, 243, 230, .11);
+      --panel: rgba(17, 24, 21, .94);
+      --lime: #c8f169;
+      --mono: "DM Mono", monospace;
+      --sans: "DM Sans", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body { background: #70886a; color: var(--ink); font-family: var(--sans); }
+    button { color: inherit; font: inherit; }
+    #world { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+    .grain {
+      position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: .15;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.16'/%3E%3C/svg%3E");
+      mix-blend-mode: soft-light;
+    }
+
+    .topbar {
+      position: fixed; z-index: 5; top: 0; left: 0; right: 0; height: 76px;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 30px; border-bottom: 1px solid rgba(255,255,255,.09);
+      background: linear-gradient(180deg, rgba(10,17,14,.86), rgba(10,17,14,.08));
+    }
+    .brand { display: flex; gap: 12px; align-items: center; letter-spacing: -.04em; font-weight: 800; font-size: 19px; }
+    .brand-mark { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; color: #162014; background: var(--lime); }
+    .brand-mark svg { width: 18px; height: 18px; }
+    .brand small { display: block; color: #aab4a8; font: 10px var(--mono); letter-spacing: .16em; margin-top: 2px; }
+    .top-center { display: flex; align-items: center; gap: 9px; color: #dce5d8; font: 11px var(--mono); letter-spacing: .09em; text-transform: uppercase; }
+    .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 12px var(--lime); }
+    .top-right { display: flex; align-items: center; gap: 18px; font: 11px var(--mono); color: #c1cbbf; }
+    .weather { display: flex; gap: 8px; align-items: center; }
+    .weather svg { width: 17px; color: var(--lime); }
+    .icon-button { border: 1px solid var(--line); background: rgba(255,255,255,.06); width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; cursor: pointer; }
+    .icon-button:hover { background: rgba(255,255,255,.13); }
+    .icon-button svg { width: 16px; height: 16px; }
+
+    .side-panel {
+      position: fixed; z-index: 4; left: 20px; top: 96px; bottom: 116px; width: 308px;
+      display: flex; flex-direction: column; border: 1px solid rgba(255,255,255,.12);
+      border-radius: 16px; background: var(--panel); backdrop-filter: blur(18px);
+      box-shadow: 0 20px 70px rgba(0,0,0,.24); overflow: hidden;
+    }
+    .panel-heading { padding: 22px 21px 16px; border-bottom: 1px solid var(--line); }
+    .eyebrow { color: var(--lime); font: 10px var(--mono); letter-spacing: .19em; text-transform: uppercase; }
+    .panel-heading h1 { font-size: 23px; letter-spacing: -.055em; margin: 7px 0 3px; }
+    .panel-heading p { color: var(--muted); font-size: 12px; margin: 0; }
+    .section-label { padding: 17px 21px 9px; display: flex; justify-content: space-between; align-items: center; color: #aab4a8; font: 10px var(--mono); letter-spacing: .15em; text-transform: uppercase; }
+    .garage-list { padding: 0 12px; display: grid; gap: 7px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #445247 transparent; }
+    .car-option {
+      display: flex; align-items: center; gap: 12px; min-height: 65px; padding: 9px 10px;
+      background: transparent; border: 1px solid transparent; border-radius: 11px;
+      text-align: left; cursor: pointer; transition: .18s ease;
+    }
+    .car-option:hover { background: rgba(255,255,255,.045); }
+    .car-option.active { background: rgba(200,241,105,.085); border-color: rgba(200,241,105,.42); }
+    .car-thumb { width: 58px; height: 43px; border-radius: 8px; display: grid; place-items: center; background: #222d26; flex: 0 0 auto; }
+    .car-thumb svg { width: 49px; height: 31px; overflow: visible; }
+    .car-copy { min-width: 0; flex: 1; }
+    .car-copy strong { display: block; font-size: 12px; font-weight: 700; white-space: nowrap; }
+    .car-copy span { display: block; color: #9aa59a; font: 10px var(--mono); margin-top: 4px; }
+    .car-check { width: 16px; height: 16px; border: 1px solid rgba(255,255,255,.22); border-radius: 50%; display: grid; place-items: center; color: #142012; font-size: 10px; }
+    .active .car-check { background: var(--lime); border-color: var(--lime); }
+    .divider { height: 1px; background: var(--line); margin: 14px 20px 0; }
+    .paint-area { padding: 0 20px 17px; }
+    .paint-title { display: flex; align-items: center; justify-content: space-between; padding: 16px 0 12px; }
+    .paint-title span { color: #aab4a8; font: 10px var(--mono); letter-spacing: .15em; text-transform: uppercase; }
+    .paint-title strong { color: #e7eee2; font-size: 11px; font-weight: 500; }
+    .swatches { display: flex; gap: 10px; }
+    .swatch { width: 25px; height: 25px; padding: 0; border-radius: 50%; border: 2px solid rgba(255,255,255,.18); cursor: pointer; position: relative; }
+    .swatch:hover { transform: scale(1.11); }
+    .swatch.selected { border-color: white; box-shadow: 0 0 0 2px #172019, 0 0 0 3px var(--lime); }
+    .swatch[data-color="#d94b3d"] { background: #d94b3d; }
+    .swatch[data-color="#e8e4d8"] { background: #e8e4d8; }
+    .swatch[data-color="#4f85c5"] { background: #4f85c5; }
+    .swatch[data-color="#c8f169"] { background: #c8f169; }
+    .swatch[data-color="#22282a"] { background: #22282a; }
+    .swatch[data-color="#d39a55"] { background: #d39a55; }
+    .drive-button {
+      margin: auto 16px 15px; width: calc(100% - 32px); height: 47px; display: flex; align-items: center; justify-content: center; gap: 10px;
+      border: 0; border-radius: 10px; background: var(--lime); color: #172012; font-weight: 800; font-size: 12px; cursor: pointer; letter-spacing: .02em;
+      transition: transform .16s, background .16s;
+    }
+    .drive-button:hover { background: #d7fb8e; transform: translateY(-1px); }
+    .drive-button svg { width: 16px; }
+
+    .hud-card { position: fixed; z-index: 3; right: 20px; top: 96px; width: 190px; padding: 15px 16px; border: 1px solid rgba(255,255,255,.13); border-radius: 13px; background: rgba(17,24,21,.78); backdrop-filter: blur(14px); }
+    .hud-top { display: flex; align-items: center; justify-content: space-between; color: #aab5a8; font: 9px var(--mono); letter-spacing: .16em; text-transform: uppercase; }
+    .hud-top span:last-child { color: var(--lime); }
+    .speed-row { display: flex; align-items: baseline; gap: 7px; margin-top: 5px; }
+    #speed { font: 44px var(--mono); letter-spacing: -.08em; line-height: 1; }
+    .speed-unit { color: #aab5a8; font: 10px var(--mono); }
+    .meter { height: 3px; background: rgba(255,255,255,.12); border-radius: 4px; margin-top: 12px; overflow: hidden; }
+    #meter-fill { width: 0%; height: 100%; background: var(--lime); transition: width .15s; }
+    .coords { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; color: #9eaa9d; font: 9px var(--mono); }
+    #coords { color: #e5ece2; }
+
+    .map-card { position: fixed; z-index: 3; right: 20px; bottom: 118px; width: 190px; height: 126px; border: 1px solid rgba(255,255,255,.15); border-radius: 12px; overflow: hidden; background: #263d2d; box-shadow: 0 12px 30px rgba(0,0,0,.2); }
+    #minimap { width: 100%; height: 100%; display: block; }
+    .map-label { position: absolute; left: 10px; top: 9px; z-index: 1; color: rgba(255,255,255,.8); font: 8px var(--mono); letter-spacing: .15em; text-transform: uppercase; text-shadow: 0 1px 5px #111; }
+
+    .bottom-bar { position: fixed; z-index: 4; left: 20px; right: 20px; bottom: 20px; min-height: 76px; padding: 12px 17px; display: flex; align-items: center; justify-content: space-between; gap: 15px; border: 1px solid rgba(255,255,255,.12); border-radius: 14px; background: rgba(17,24,21,.9); backdrop-filter: blur(18px); }
+    .location { display: flex; align-items: center; gap: 11px; min-width: 230px; }
+    .location-mark { width: 34px; height: 34px; display: grid; place-items: center; color: var(--lime); background: rgba(200,241,105,.1); border-radius: 10px; }
+    .location-mark svg { width: 17px; }
+    .location strong { display: block; font-size: 11px; }
+    .location span { display: block; color: #9eaa9d; font: 9px var(--mono); margin-top: 3px; }
+    .controls { display: flex; justify-content: center; align-items: center; gap: 7px; }
+    .key { min-width: 28px; height: 27px; padding: 0 7px; display: inline-grid; place-items: center; border: 1px solid rgba(255,255,255,.17); border-bottom-width: 2px; border-radius: 6px; color: #dfe7dc; font: 10px var(--mono); background: rgba(255,255,255,.045); }
+    .control-copy { color: #9eaa9d; font: 9px var(--mono); margin: 0 9px 0 3px; }
+    .control-group { display: flex; align-items: center; gap: 5px; }
+    .right-actions { display: flex; align-items: center; gap: 10px; }
+    .hint { font: 9px var(--mono); color: #9eaa9d; }
+    .pause-button { width: 35px; height: 35px; border: 1px solid var(--line); border-radius: 9px; background: rgba(255,255,255,.05); cursor: pointer; display: grid; place-items: center; }
+    .pause-button svg { width: 14px; }
+    .toast { position: fixed; z-index: 7; left: 50%; bottom: 112px; transform: translate(-50%, 10px); opacity: 0; background: #18211b; border: 1px solid rgba(200,241,105,.3); color: #eaf3e3; border-radius: 8px; padding: 10px 14px; font: 11px var(--mono); transition: .2s; pointer-events: none; }
+    .toast.show { transform: translate(-50%,0); opacity: 1; }
+    .paused-overlay { position: fixed; z-index: 2; inset: 76px 0 98px; display: none; place-items: center; background: rgba(8,13,10,.18); pointer-events: none; }
+    .paused-overlay span { padding: 11px 17px; border-radius: 9px; border: 1px solid rgba(255,255,255,.18); background: rgba(15,22,18,.82); font: 11px var(--mono); letter-spacing: .18em; }
+    .paused-overlay.active { display: grid; }
+
+    @media (max-width: 800px) {
+      .topbar { height: 62px; padding: 0 15px; }
+      .top-center { display: none; }
+      .top-right { gap: 10px; }
+      .side-panel { top: 75px; left: 12px; bottom: 102px; width: min(280px, calc(100vw - 24px)); }
+      .panel-heading { padding: 16px 17px 12px; }
+      .panel-heading h1 { font-size: 20px; }
+      .section-label { padding-top: 12px; }
+      .car-option { min-height: 57px; }
+      .hud-card { top: 75px; right: 12px; width: 145px; padding: 11px; }
+      #speed { font-size: 35px; }
+      .map-card { right: 12px; bottom: 106px; width: 145px; height: 94px; }
+      .bottom-bar { left: 12px; right: 12px; bottom: 12px; min-height: 68px; padding: 9px 11px; }
+      .location { min-width: 0; }
+      .location span { max-width: 110px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .controls { gap: 3px; }
+      .control-copy { display: none; }
+      .hint { display: none; }
+    }
+    @media (max-width: 520px) {
+      .brand { font-size: 16px; }
+      .weather { display: none; }
+      .side-panel { bottom: 90px; width: 244px; }
+      .hud-card { width: 118px; }
+      .hud-top { font-size: 8px; }
+      .coords { font-size: 8px; }
+      .map-card { width: 118px; height: 78px; bottom: 96px; }
+      .location-mark { display: none; }
+      .location strong { font-size: 10px; }
+      .location span { font-size: 8px; max-width: 90px; }
+      .key { min-width: 24px; height: 24px; padding: 0 5px; font-size: 9px; }
+      .control-group { gap: 3px; }
+      .right-actions { gap: 5px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="world" aria-label="Open-world driving game"></canvas>
+  <div class="grain"></div>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M4 15.5 6.1 9a2 2 0 0 1 1.9-1.4h8a2 2 0 0 1 1.9 1.4l2.1 6.5v3h-2v-2H6v2H4v-3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M7 12h10M7.5 16h.01M16.5 16h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </div>
+      <div>OPEN ROADS<small>FREE DRIVE · 01</small></div>
+    </div>
+    <div class="top-center"><i class="live-dot"></i> SESSION LIVE <span style="opacity:.45">/</span> NO LIMITS</div>
+    <div class="top-right">
+      <div class="weather"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.6"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg> 22° CLEAR</div>
+      <button class="icon-button" id="sound-toggle" aria-label="Toggle sound" title="Toggle sound"><svg viewBox="0 0 24 24" fill="none"><path d="M11 5 6 9H3v6h3l5 4V5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M15.5 8.5a5 5 0 0 1 0 7m3-10a9 9 0 0 1 0 13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+    </div>
+  </header>
+
+  <aside class="side-panel">
+    <div class="panel-heading">
+      <div class="eyebrow">Your garage</div>
+      <h1>Pick your ride.</h1>
+      <p>Choose a car, make it yours, hit the road.</p>
+    </div>
+    <div class="section-label"><span>Available cars</span><span>04</span></div>
+    <div class="garage-list" id="garage-list"></div>
+    <div class="divider"></div>
+    <div class="paint-area">
+      <div class="paint-title"><span>Paint finish</span><strong id="paint-name">Racing red</strong></div>
+      <div class="swatches" role="group" aria-label="Car paint color">
+        <button class="swatch selected" data-color="#d94b3d" data-name="Racing red" aria-label="Racing red" title="Racing red"></button>
+        <button class="swatch" data-color="#e8e4d8" data-name="Pearl white" aria-label="Pearl white" title="Pearl white"></button>
+        <button class="swatch" data-color="#4f85c5" data-name="Coastal blue" aria-label="Coastal blue" title="Coastal blue"></button>
+        <button class="swatch" data-color="#c8f169" data-name="Volt green" aria-label="Volt green" title="Volt green"></button>
+        <button class="swatch" data-color="#22282a" data-name="Midnight" aria-label="Midnight" title="Midnight"></button>
+        <button class="swatch" data-color="#d39a55" data-name="Copper" aria-label="Copper" title="Copper"></button>
+      </div>
+    </div>
+    <button class="drive-button" id="drive-button">
+      <svg viewBox="0 0 24 24" fill="none"><path d="m9 5 7 7-7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>LET'S DRIVE</span>
+    </button>
+  </aside>
+
+  <section class="hud-card" aria-label="Driving information">
+    <div class="hud-top"><span>Ground speed</span><span id="gear">P</span></div>
+    <div class="speed-row"><span id="speed">000</span><span class="speed-unit">KM/H</span></div>
+    <div class="meter"><div id="meter-fill"></div></div>
+    <div class="coords"><span>POSITION</span><span id="coords">000 · 000</span></div>
+  </section>
+
+  <div class="map-card"><span class="map-label">Cedar Valley</span><canvas id="minimap"></canvas></div>
+  <div class="paused-overlay" id="paused-overlay"><span>PAUSED</span></div>
+
+  <footer class="bottom-bar">
+    <div class="location">
+      <div class="location-mark"><svg viewBox="0 0 24 24" fill="none"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="10" r="2.5" stroke="currentColor" stroke-width="1.6"/></svg></div>
+      <div><strong>CEDAR VALLEY</strong><span>Open road · Explore anywhere</span></div>
+    </div>
+    <div class="controls" aria-label="Driving controls">
+      <div class="control-group"><span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span><span class="control-copy">DRIVE</span></div>
+      <div class="control-group"><span class="key">SPACE</span><span class="control-copy">HANDBRAKE</span></div>
+      <div class="control-group"><span class="key">P</span><span class="control-copy">PAUSE</span></div>
+    </div>
+    <div class="right-actions"><span class="hint">WASD OR ARROWS</span><button class="pause-button" id="pause-button" aria-label="Pause game" title="Pause (P)"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button></div>
+  </footer>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (() => {
+      const cars = [
+        { name: "Porsche 911 Carrera", type: "SPORTS COUPE", stats: "RWD · 443 HP", shape: "coupe", speed: 245 },
+        { name: "Ford Mustang GT", type: "MUSCLE", stats: "RWD · 486 HP", shape: "muscle", speed: 225 },
+        { name: "Toyota GR Supra", type: "SPORTS COUPE", stats: "RWD · 382 HP", shape: "coupe", speed: 235 },
+        { name: "BMW M3 Competition", type: "SPORT SEDAN", stats: "AWD · 503 HP", shape: "sedan", speed: 240 }
+      ];
+      const colors = ["#d94b3d", "#e8e4d8", "#4f85c5", "#c8f169", "#22282a", "#d39a55"];
+      const colorNames = ["Racing red", "Pearl white", "Coastal blue", "Volt green", "Midnight", "Copper"];
+      const canvas = document.getElementById("world");
+      const ctx = canvas.getContext("2d");
+      const mini = document.getElementById("minimap");
+      const mctx = mini.getContext("2d");
+      const speedEl = document.getElementById("speed");
+      const meterFill = document.getElementById("meter-fill");
+      const keys = new Set();
+      const state = { x: 0, y: 0, angle: 0, speed: 0, color: colors[0], car: 0, paused: false, sound: true, distance: 0, started: false };
+      let width = 0, height = 0, dpr = 1, last = performance.now(), toastTimer;
+      const period = 640, roadWidth = 94;
+
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = window.innerWidth; height = window.innerHeight;
+        canvas.width = width * dpr; canvas.height = height * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const r = mini.getBoundingClientRect();
+        mini.width = Math.max(1, r.width * dpr); mini.height = Math.max(1, r.height * dpr);
+        mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      window.addEventListener("resize", resize);
+      resize();
+
+      const hash = (a, b, n = 0) => {
+        const v = Math.sin(a * 127.1 + b * 311.7 + n * 74.7) * 43758.5453;
+        return v - Math.floor(v);
+      };
+
+      function vehicleSvg(color, shape) {
+        const bodyPath = shape === "sedan"
+          ? "M9 10.5 12 6h25l5 4.5 3 2v8H6v-8z"
+          : shape === "muscle"
+            ? "M8 11 11 6h26l5 5 3 2v8H5v-8z"
+            : "M10 10 14 6h20l6 4 4 3v7H6v-7z";
+        return `<svg viewBox="0 0 52 28" aria-hidden="true"><path d="M7 20v3h6v-3m26 0v3h6v-3" fill="#111" stroke="#111" stroke-width="2"/><path d="${bodyPath}" fill="${color}" stroke="rgba(255,255,255,.48)" stroke-width="1"/><path d="M15 10h20l4 4H11z" fill="#b9d1c7" opacity=".8"/><path d="M25 10v4" stroke="#273d37" stroke-width="1"/><path d="M8 15h3m30 0h3" stroke="#ffe2a1" stroke-width="1.5" stroke-linecap="round"/></svg>`;
+      }
+
+      function renderGarage() {
+        const list = document.getElementById("garage-list");
+        list.innerHTML = cars.map((car, i) => `
+          <button class="car-option ${i === state.car ? "active" : ""}" data-car="${i}" aria-pressed="${i === state.car}">
+            <span class="car-thumb">${vehicleSvg(state.color, car.shape)}</span>
+            <span class="car-copy"><strong>${car.name}</strong><span>${car.type} &nbsp;·&nbsp; ${car.stats}</span></span>
+            <span class="car-check">${i === state.car ? "✓" : ""}</span>
+          </button>`).join("");
+        list.querySelectorAll(".car-option").forEach(button => button.addEventListener("click", () => {
+          state.car = Number(button.dataset.car); renderGarage(); showToast(`${cars[state.car].name} selected`);
+        }));
+      }
+      renderGarage();
+      document.querySelectorAll(".swatch").forEach((button, index) => button.addEventListener("click", () => {
+        state.color = button.dataset.color;
+        document.querySelectorAll(".swatch").forEach(s => s.classList.toggle("selected", s === button));
+        document.getElementById("paint-name").textContent = colorNames[index];
+        renderGarage();
+      }));
+
+      function showToast(message) {
+        const toast = document.getElementById("toast");
+        toast.textContent = message;
+        toast.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove("show"), 1600);
+      }
+      document.getElementById("drive-button").addEventListener("click", () => {
+        state.started = true;
+        showToast("Free drive started · W / A / S / D to move");
+        canvas.focus?.();
+      });
+      function togglePause() {
+        state.paused = !state.paused;
+        document.getElementById("paused-overlay").classList.toggle("active", state.paused);
+        document.getElementById("pause-button").setAttribute("aria-label", state.paused ? "Resume game" : "Pause game");
+        showToast(state.paused ? "Game paused" : "Back on the road");
+      }
+      document.getElementById("pause-button").addEventListener("click", togglePause);
+      document.getElementById("sound-toggle").addEventListener("click", event => {
+        state.sound = !state.sound;
+        event.currentTarget.style.color = state.sound ? "var(--lime)" : "#aab4a8";
+        showToast(state.sound ? "Sound on" : "Sound off");
+      });
+      window.addEventListener("keydown", event => {
+        const key = event.key.toLowerCase();
+        if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) event.preventDefault();
+        if (key === "p" && !event.repeat) togglePause();
+        keys.add(key);
+        if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(key)) state.started = true;
+      });
+      window.addEventListener("keyup", event => keys.delete(event.key.toLowerCase()));
+      window.addEventListener("blur", () => keys.clear());
+
+      function screenPoint(wx, wy, camX, camY) { return [wx - camX + width / 2, wy - camY + height / 2]; }
+
+      function drawWorld() {
+        ctx.fillStyle = "#718a69";
+        ctx.fillRect(0, 0, width, height);
+        const left = state.x - width / 2, right = state.x + width / 2;
+        const top = state.y - height / 2, bottom = state.y + height / 2;
+        const minCol = Math.floor(left / period) - 1, maxCol = Math.floor(right / period) + 1;
+        const minRow = Math.floor(top / period) - 1, maxRow = Math.floor(bottom / period) + 1;
+
+        for (let row = minRow; row <= maxRow; row++) {
+          for (let col = minCol; col <= maxCol; col++) {
+            const bx = col * period + roadWidth / 2 + 13, by = row * period + roadWidth / 2 + 13;
+            const bw = period - roadWidth - 26, bh = period - roadWidth - 26;
+            const [sx, sy] = screenPoint(bx, by, state.x, state.y);
+            ctx.fillStyle = "#79916d";
+            ctx.fillRect(sx, sy, bw, bh);
+            for (let t = 0; t < 28; t++) {
+              const tx = sx + hash(col, row, t) * bw, ty = sy + hash(row, col, t + 60) * bh;
+              ctx.fillStyle = t % 2 ? "rgba(45,82,52,.16)" : "rgba(216,225,164,.17)";
+              ctx.beginPath(); ctx.arc(tx, ty, 1 + hash(t, row, col) * 2.2, 0, Math.PI * 2); ctx.fill();
+            }
+            const count = 2 + Math.floor(hash(col, row, 12) * 3);
+            for (let b = 0; b < count; b++) {
+              const rw = 42 + hash(col, row, b + 20) * 64;
+              const rh = 34 + hash(row, col, b + 30) * 58;
+              const rx = sx + 20 + hash(col, row, b + 40) * Math.max(1, bw - rw - 40);
+              const ry = sy + 20 + hash(row, col, b + 50) * Math.max(1, bh - rh - 40);
+              const hue = hash(col, row, b + 70);
+              ctx.fillStyle = "rgba(31,48,35,.18)";
+              ctx.fillRect(rx + 4, ry + 5, rw, rh);
+              ctx.fillStyle = hue > .68 ? "#b8b39a" : hue > .34 ? "#a8997f" : "#c2b9a2";
+              ctx.fillRect(rx, ry, rw, rh);
+              ctx.fillStyle = "rgba(67,78,62,.45)";
+              ctx.fillRect(rx + 6, ry + 5, rw - 12, 4);
+              ctx.fillStyle = "rgba(225,219,192,.65)";
+              for (let wy = ry + 14; wy < ry + rh - 7; wy += 13) {
+                for (let wx = rx + 8; wx < rx + rw - 6; wx += 14) ctx.fillRect(wx, wy, 4, 3);
+              }
+            }
+            for (let t = 0; t < 8; t++) {
+              const tx = sx + hash(col, row, t + 100) * bw;
+              const ty = sy + hash(row, col, t + 100) * bh;
+              ctx.fillStyle = "#405c3c";
+              ctx.beginPath(); ctx.arc(tx, ty, 7, 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = "#56784c";
+              ctx.beginPath(); ctx.arc(tx - 2, ty - 2, 5, 0, Math.PI * 2); ctx.fill();
+            }
+          }
+        }
+
+        ctx.lineWidth = roadWidth;
+        ctx.strokeStyle = "#555c58";
+        for (let x = Math.floor(left / period) * period; x <= right + period; x += period) {
+          const [sx] = screenPoint(x, 0, state.x, state.y);
+          ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx, height); ctx.stroke();
+        }
+        for (let y = Math.floor(top / period) * period; y <= bottom + period; y += period) {
+          const [, sy] = screenPoint(0, y, state.x, state.y);
+          ctx.beginPath(); ctx.moveTo(0, sy); ctx.lineTo(width, sy); ctx.stroke();
+        }
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = "rgba(233,224,177,.42)";
+        ctx.setLineDash([17, 18]);
+        for (let x = Math.floor(left / period) * period; x <= right + period; x += period) {
+          const [sx] = screenPoint(x, 0, state.x, state.y);
+          ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx, height); ctx.stroke();
+        }
+        for (let y = Math.floor(top / period) * period; y <= bottom + period; y += period) {
+          const [, sy] = screenPoint(0, y, state.x, state.y);
+          ctx.beginPath(); ctx.moveTo(0, sy); ctx.lineTo(width, sy); ctx.stroke();
+        }
+        ctx.setLineDash([]);
+
+        ctx.save();
+        ctx.translate(width / 2, height / 2);
+        ctx.rotate(state.angle);
+        ctx.fillStyle = "rgba(0,0,0,.35)";
+        ctx.beginPath(); ctx.ellipse(3, 5, 15, 27, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#131a18";
+        ctx.fillRect(-14, -19, 5, 10); ctx.fillRect(9, -19, 5, 10);
+        ctx.fillRect(-14, 11, 5, 10); ctx.fillRect(9, 11, 5, 10);
+        ctx.beginPath();
+        ctx.moveTo(-11, 22); ctx.lineTo(-14, 14); ctx.lineTo(-14, -10); ctx.lineTo(-9, -21);
+        ctx.quadraticCurveTo(0, -26, 9, -21); ctx.lineTo(14, -10); ctx.lineTo(14, 14); ctx.lineTo(11, 22);
+        ctx.quadraticCurveTo(0, 26, -11, 22);
+        ctx.fillStyle = state.color; ctx.fill();
+        ctx.strokeStyle = "rgba(255,255,255,.64)"; ctx.lineWidth = 1.2; ctx.stroke();
+        ctx.fillStyle = "rgba(25,48,46,.86)";
+        ctx.beginPath(); ctx.moveTo(-9, -8); ctx.lineTo(-7, -17); ctx.quadraticCurveTo(0, -20, 7, -17); ctx.lineTo(9, -8); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "rgba(25,48,46,.75)";
+        ctx.beginPath(); ctx.moveTo(-9, -5); ctx.lineTo(9, -5); ctx.lineTo(9, 8); ctx.lineTo(-9, 8); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = "rgba(245,245,225,.52)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-9, -3); ctx.lineTo(9, -3); ctx.moveTo(0,-17); ctx.lineTo(0, 9); ctx.stroke();
+        ctx.fillStyle = "#fff0bc"; ctx.fillRect(-10, -22, 5, 2.3); ctx.fillRect(5, -22, 5, 2.3);
+        ctx.fillStyle = "#e8493d"; ctx.fillRect(-10, 20, 5, 2); ctx.fillRect(5, 20, 5, 2);
+        ctx.restore();
+
+        const vignette = ctx.createRadialGradient(width / 2, height / 2, Math.min(width, height) * .16, width / 2, height / 2, Math.max(width, height) * .72);
+        vignette.addColorStop(0, "rgba(9,16,12,0)");
+        vignette.addColorStop(1, "rgba(9,16,12,.37)");
+        ctx.fillStyle = vignette; ctx.fillRect(0, 0, width, height);
+      }
+
+      function drawMinimap() {
+        const w = mini.clientWidth, h = mini.clientHeight, scale = .11;
+        mctx.clearRect(0, 0, w, h);
+        mctx.fillStyle = "#738f6a"; mctx.fillRect(0, 0, w, h);
+        const cx = w / 2, cy = h / 2;
+        mctx.strokeStyle = "#575d58"; mctx.lineWidth = 8;
+        for (let i = -3; i <= 3; i++) {
+          mctx.beginPath(); mctx.moveTo(cx + i * period * scale, 0); mctx.lineTo(cx + i * period * scale, h); mctx.stroke();
+          mctx.beginPath(); mctx.moveTo(0, cy + i * period * scale); mctx.lineTo(w, cy + i * period * scale); mctx.stroke();
+        }
+        mctx.fillStyle = "rgba(255,255,255,.15)";
+        mctx.fillRect(cx - 1, 0, 2, h); mctx.fillRect(0, cy - 1, w, 2);
+        mctx.save(); mctx.translate(cx, cy); mctx.rotate(state.angle + Math.PI / 2);
+        mctx.fillStyle = state.color; mctx.beginPath(); mctx.moveTo(0, -7); mctx.lineTo(4, 5); mctx.lineTo(0, 3); mctx.lineTo(-4, 5); mctx.closePath(); mctx.fill();
+        mctx.restore();
+        mctx.fillStyle = "#d9f58c"; mctx.beginPath(); mctx.arc(cx, cy, 2, 0, Math.PI * 2); mctx.fill();
+      }
+
+      function update(dt) {
+        if (state.paused) return;
+        const forward = keys.has("w") || keys.has("arrowup");
+        const reverse = keys.has("s") || keys.has("arrowdown");
+        const left = keys.has("a") || keys.has("arrowleft");
+        const right = keys.has("d") || keys.has("arrowright");
+        const handbrake = keys.has(" ");
+        const maxSpeed = cars[state.car].speed / 3.6;
+        if (forward) state.speed += 24 * dt;
+        if (reverse) state.speed -= (state.speed > 0 ? 48 : 18) * dt;
+        if (!forward && !reverse) state.speed *= Math.pow(.982, dt * 60);
+        if (handbrake) state.speed *= Math.pow(.945, dt * 60);
+        state.speed = Math.max(-13, Math.min(maxSpeed, state.speed));
+        const steering = (right ? 1 : 0) - (left ? 1 : 0);
+        const grip = handbrake ? 1.7 : 2.2;
+        const turnStrength = Math.min(1, Math.abs(state.speed) / 5);
+        state.angle += steering * grip * turnStrength * dt * Math.sign(state.speed || 1);
+        const oldX = state.x, oldY = state.y;
+        state.x += Math.sin(state.angle) * state.speed * dt * 4.1;
+        state.y -= Math.cos(state.angle) * state.speed * dt * 4.1;
+        state.distance += Math.hypot(state.x - oldX, state.y - oldY);
+        speedEl.textContent = String(Math.round(Math.abs(state.speed) * 3.6)).padStart(3, "0");
+        meterFill.style.width = `${Math.min(100, Math.abs(state.speed) * 3.6 / cars[state.car].speed * 100)}%`;
+        document.getElementById("gear").textContent = state.speed < -1 ? "R" : state.speed > 1 ? "D" : "P";
+        document.getElementById("coords").textContent = `${String(Math.round(state.x / 10)).padStart(3, "0")} · ${String(Math.round(state.y / 10)).padStart(3, "0")}`;
+      }
+
+      function frame(now) {
+        const dt = Math.min((now - last) / 1000, .04);
+        last = now;
+        update(dt);
+        drawWorld();
+        drawMinimap();
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
